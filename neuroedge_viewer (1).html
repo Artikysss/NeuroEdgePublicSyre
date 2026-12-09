@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b10">
+<title>NeuroEdge Live</title>
+<style>
+:root{--bg:#090b10;--card:#11151c;--line:#232a36;--fg:#eef0f3;--mut:#8590a0;--acc:#F26B1D;--ok:#3ecf8e;--bad:#ef5350}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:760px;margin:0 auto;padding:12px 12px 28px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+h1{font-size:20px;margin:0;letter-spacing:.3px}
+h1 span{color:var(--acc)}
+.pill{padding:4px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--mut)}
+.pill.on{color:var(--ok);border-color:var(--ok)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 14px;min-height:40px}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled,select:disabled{opacity:.4}
+.hero{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+#val{font-size:64px;font-weight:800;line-height:1;min-width:120px;font-variant-numeric:tabular-nums}
+#unit{color:var(--mut);font-size:12px;margin-top:4px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{background:#0d1118;border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center}
+.chip b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.chip span{display:block;color:var(--mut);font-size:11px;line-height:1.2}
+.banner{min-height:24px;margin:0 2px 10px;font-size:14px;color:var(--mut)}
+.banner.warn{color:var(--bad)}
+.banner.act{color:var(--acc);font-weight:700;font-size:17px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 10px 6px;margin-bottom:10px}
+.ct{display:flex;justify-content:space-between;align-items:center;color:var(--mut);font-size:13px;margin:0 4px 6px;min-height:30px}
+.ct b{color:var(--fg);font-weight:600}
+.sub{color:var(--mut);font-size:12px;margin:2px 4px 4px}
+canvas{display:block;width:100%}
+#plot{height:300px}
+#cmp{height:180px}
+#reps{height:130px}
+#raw{height:260px;margin-top:6px}
+#cam{position:fixed;inset:0;background:#000;z-index:50;display:none;overflow:hidden}
+#cam.on{display:block}
+#camVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#camVideo.mirror{transform:scaleX(-1)}
+#camOv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.camBar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 0;z-index:2}
+.camBar div{display:flex;gap:8px}
+.camBtn{font:inherit;font-size:14px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:999px;padding:8px 14px;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
+.camBtn.rec{background:#ef5350;border-color:#ef5350;font-variant-numeric:tabular-nums}
+#camOut{position:absolute;right:12px;top:calc(62px + env(safe-area-inset-top));display:none;flex-direction:column;align-items:flex-end;gap:8px;z-index:2}
+#camOut.on{display:flex}
+#camErr{position:absolute;left:12px;right:12px;top:40%;text-align:center;color:#fff;font-size:15px;z-index:2}
+details summary{cursor:pointer;color:var(--mut);font-size:13px;padding:2px 4px 6px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0}
+label{color:var(--mut);font-size:13px}
+#stats{color:var(--mut);font-size:12px;display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 4px}
+#unsup{display:none;background:#3a1f1f;border:1px solid var(--bad);border-radius:12px;padding:10px;margin-bottom:10px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+<h1>Neuro<span>Edge</span></h1>
+<span id="status" class="pill">Не підключено</span>
+</div>
+<div id="unsup">Web Bluetooth недоступний у цьому браузері. Потрібен Chrome на Android чи ПК (HTTPS або файл з диска). На iPhone Safari не підтримує. Демо-режим працює скрізь.</div>
+<div class="bar">
+<button id="btnConnect" class="primary">Підключити датчик</button>
+<button id="btnDemo">Демо</button>
+<button id="btnCam">Камера</button>
+<button id="btnCal" disabled>Калібрування MVC</button>
+<button id="btnSet" disabled>Новий сет</button>
+<button id="btnPause" disabled>Пауза</button>
+</div>
+<section class="hero">
+<div><div id="val">—</div><div id="unit">підключіть датчик або запустіть демо</div></div>
+<div class="chips">
+<div class="chip"><b id="cPeak">—</b><span>пік останнього повтору</span></div>
+<div class="chip"><b id="cReps">0</b><span>повторів у сеті</span></div>
+<div class="chip"><b id="cDelta">—</b><span>останній до першого</span></div>
+</div>
+</section>
+<div id="msg" class="banner"></div>
+<section class="card">
+<div class="ct"><b>Активація м’яза</b><select id="selScale" title="Шкала до калібрування MVC"><option value="150">шкала 0–150</option><option value="300" selected>шкала 0–300</option><option value="600">шкала 0–600</option><option value="1200">шкала 0–1200</option></select></div>
+<canvas id="plot"></canvas>
+</section>
+<section class="card">
+<div class="ct"><b>Повтори накладено від початку руху</b></div>
+<canvas id="cmp"></canvas>
+<div class="sub" id="cmpNote"></div>
+</section>
+<section class="card">
+<div class="ct"><b>Піки по повторах</b></div>
+<canvas id="reps"></canvas>
+<div class="sub" id="repSummary"></div>
+</section>
+<details id="diag" class="card">
+<summary>Діагностика</summary>
+<div class="row">
+<label>Частота <select id="selRate" disabled><option value="500">500 Гц</option><option value="1000" selected>1000 Гц</option><option value="2000">2000 Гц</option></select></label>
+<label id="lblFaults" style="display:none"><input type="checkbox" id="chkFaults"> збої в демо</label>
+</div>
+<div class="row">
+<label>Вікно <select id="selRawWin"><option value="4">4 с</option><option value="8">8 с</option><option value="15" selected>15 с</option><option value="30">30 с</option></select></label>
+<label>Масштаб <select id="selRawAmp"><option value="0" selected>авто</option><option value="25">±25</option><option value="50">±50</option><option value="100">±100</option><option value="200">±200</option><option value="400">±400</option><option value="800">±800</option></select></label>
+</div>
+<canvas id="raw"></canvas>
+<div id="stats"></div>
+</details>
+</main>
+<div id="cam">
+<video id="camVideo" playsinline muted autoplay></video>
+<canvas id="camOv"></canvas>
+<div class="camBar"><button class="camBtn" id="camClose">✕</button><div><button class="camBtn" id="camFlip">⟲</button><button class="camBtn" id="camSet">Новий сет</button><button class="camBtn" id="camRec">● Запис</button></div></div>
+<div id="camOut"><a class="camBtn" id="camSave">Зберегти відео</a><button class="camBtn" id="camShare">Поділитися</button></div>
+<div id="camErr"></div>
+</div>
+<script>
+(function () {
+'use strict';
+
+const SVC = 'e5a10001-6d7b-4a52-9c3e-4e6575726f45';
+const TELEM = 'e5a10002-6d7b-4a52-9c3e-4e6575726f45';
+const CTRL = 'e5a10003-6d7b-4a52-9c3e-4e6575726f45';
+const FLAG_IMU = 1, FLAG_LO_PLUS = 2, FLAG_LO_MINUS = 4, FLAG_LOW_BAT = 8;
+const WIN = 10;
+const DELAY = 0.12;
+const REST_S = 2.5;
+const MVC_S = 3.4;
+const MVC_SKIP = 0.4;
+const RAW_CAP = 60000;
+const CAM_WIN = 8;
+const AMP_STEPS = [25, 50, 75, 100, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400];
+
+function parsePacket(dv) {
+  if (dv.byteLength < 12 || dv.getUint8(0) !== 1) return null;
+  const flags = dv.getUint8(1);
+  const seq = dv.getUint16(2, true);
+  const t0 = dv.getUint32(4, true);
+  const rate = dv.getUint16(8, true);
+  const n = dv.getUint8(10);
+  const ch = dv.getUint8(11);
+  if (rate === 0 || n === 0 || n > 40 || ch === 0 || ch > 4) return null;
+  const need = 12 + n * ch * 2 + ((flags & FLAG_IMU) ? 12 : 0);
+  if (dv.byteLength < need) return null;
+  const x = new Float64Array(n);
+  for (let i = 0; i < n; i++) x[i] = dv.getUint16(12 + i * ch * 2, true) & 0x0FFF;
+  let imu = null;
+  if (flags & FLAG_IMU) {
+    const o = 12 + n * ch * 2;
+    imu = { ax: dv.getInt16(o, true), ay: dv.getInt16(o + 2, true), az: dv.getInt16(o + 4, true),
+            gx: dv.getInt16(o + 6, true), gy: dv.getInt16(o + 8, true), gz: dv.getInt16(o + 10, true) };
+  }
+  return { flags, seq, t0, rate, n, ch, x, imu };
+}
+
+function buildPacket(seq, t0, rate, samples, imu, extra) {
+  const n = samples.length;
+  const b = new Uint8Array(12 + n * 2 + (imu ? 12 : 0));
+  const dv = new DataView(b.buffer);
+  b[0] = 1;
+  b[1] = (extra & ~FLAG_IMU) | (imu ? FLAG_IMU : 0);
+  dv.setUint16(2, seq & 0xFFFF, true);
+  dv.setUint32(4, t0 >>> 0, true);
+  dv.setUint16(8, rate, true);
+  b[10] = n;
+  b[11] = 1;
+  for (let i = 0; i < n; i++) dv.setUint16(12 + i * 2, samples[i] & 0x0FFF, true);
+  if (imu) {
+    const o = 12 + n * 2;
+    dv.setInt16(o, imu[0], true); dv.setInt16(o + 2, imu[1], true); dv.setInt16(o + 4, imu[2], true);
+    dv.setInt16(o + 6, imu[3], true); dv.setInt16(o + 8, imu[4], true); dv.setInt16(o + 10, imu[5], true);
+  }
+  return dv;
+}
+
+class Biquad {
+  constructor(b0, b1, b2, a1, a2) {
+    this.b0 = b0; this.b1 = b1; this.b2 = b2; this.a1 = a1; this.a2 = a2;
+    this.z1 = 0; this.z2 = 0;
+  }
+  reset() { this.z1 = 0; this.z2 = 0; }
+  step(x) {
+    const y = this.b0 * x + this.z1;
+    this.z1 = this.b1 * x - this.a1 * y + this.z2;
+    this.z2 = this.b2 * x - this.a2 * y;
+    return y;
+  }
+}
+
+function highpass(fs, fc) {
+  const q = 0.70710678;
+  const w = 2 * Math.PI * fc / fs, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al;
+  return new Biquad((1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0);
+}
+
+function notch(fs, f0, q) {
+  const w = 2 * Math.PI * f0 / fs, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al;
+  return new Biquad(1 / a0, -2 * c / a0, 1 / a0, -2 * c / a0, (1 - al) / a0);
+}
+
+class Pipeline {
+  constructor(o) {
+    o = o || {};
+    this.hpHz = o.hpHz || 20;
+    this.notchHz = o.notchHz === undefined ? 50 : o.notchHz;
+    this.notchQ = o.notchQ || 30;
+    this.rmsTau = o.rmsTau || 0.10;
+    this.attTau = o.attTau || 0.04;
+    this.relTau = o.relTau || 0.20;
+    this.warmS = o.warmS || 0.06;
+    this.loHoldS = o.loHoldS === undefined ? Infinity : o.loHoldS;
+    this.loRun = 0;
+    this.lo = false;
+    this.sat = false;
+    this.fs = 0;
+    this.needInit = true;
+    this.lastSeq = -1;
+    this.p = 0; this.s = 0; this.warm = 0; this.dc = 0;
+    this.contact = true;
+    this.lost = 0;
+    this.packets = 0;
+  }
+  configure(fs) {
+    this.fs = fs;
+    this.hp = highpass(fs, this.hpHz);
+    this.nt = (this.notchHz > 0 && this.notchHz < fs / 2) ? notch(fs, this.notchHz, this.notchQ) : null;
+    this.aRms = 1 - Math.exp(-1 / (fs * this.rmsTau));
+    this.aAtt = 1 - Math.exp(-1 / (fs * this.attTau));
+    this.aRel = 1 - Math.exp(-1 / (fs * this.relTau));
+    this.needInit = true;
+  }
+  feed(pkt) {
+    this.packets++;
+    if (this.fs !== pkt.rate) this.configure(pkt.rate);
+    let gap = 0;
+    if (this.lastSeq >= 0) gap = (pkt.seq - this.lastSeq - 1) & 0xFFFF;
+    this.lastSeq = pkt.seq;
+    this.lost += gap;
+    const dtp = pkt.n / pkt.rate;
+    const lo = (pkt.flags & (FLAG_LO_PLUS | FLAG_LO_MINUS)) !== 0;
+    this.loRun = lo ? this.loRun + dtp : 0;
+    let satN = 0;
+    for (let i = 0; i < pkt.x.length; i++) if (pkt.x[i] <= 4 || pkt.x[i] >= 4091) satN++;
+    this.lo = lo;
+    this.sat = satN >= 3;
+    const bad = (lo && this.loRun > this.loHoldS) || this.sat;
+    this.contact = !bad;
+    if (bad) {
+      this.needInit = true;
+      return { s: this.s, gap, ok: false };
+    }
+    if (gap > 0) this.needInit = true;
+    const xs = pkt.x;
+    if (this.needInit) {
+      let sum = 0;
+      for (let i = 0; i < xs.length; i++) sum += xs[i];
+      this.dc = sum / xs.length;
+      this.hp.reset();
+      if (this.nt) this.nt.reset();
+      this.warm = Math.floor(this.warmS * this.fs);
+      this.needInit = false;
+    }
+    for (let i = 0; i < xs.length; i++) {
+      let v = this.hp.step(xs[i] - this.dc);
+      if (this.nt) v = this.nt.step(v);
+      if (this.warm > 0) { this.warm--; continue; }
+      this.p += this.aRms * (v * v - this.p);
+      const r = Math.sqrt(this.p);
+      this.s += (r > this.s ? this.aAtt : this.aRel) * (r - this.s);
+    }
+    return { s: this.s, gap, ok: true };
+  }
+}
+
+class RepDetector {
+  constructor(on, off, minS) {
+    this.on = on || 20; this.off = off || 12; this.minS = minS || 0.5;
+    this.active = false; this.armed = false; this.bad = false; this.lastLost = -1e9;
+    this.tStart = 0; this.peak = 0; this.tPeak = 0; this.sum = 0; this.n = 0;
+    this.reps = [];
+  }
+  update(t, pct, ok) {
+    if (!ok) {
+      this.lastLost = t;
+      if (this.active) this.bad = true;
+      return;
+    }
+    if (!this.armed) {
+      if (pct < this.off) this.armed = true;
+      return;
+    }
+    if (!this.active) {
+      if (pct >= this.on) {
+        this.active = true;
+        this.bad = (t - this.lastLost) < 1.0;
+        this.tStart = t; this.peak = pct; this.tPeak = t; this.sum = pct; this.n = 1;
+      }
+    } else {
+      if (pct > this.peak) { this.peak = pct; this.tPeak = t; }
+      this.sum += pct; this.n++;
+      if (pct < this.off) {
+        this.active = false;
+        const dur = t - this.tStart;
+        if (dur >= this.minS) this.reps.push({ t: this.tStart, dur, peak: this.peak, tPeak: this.tPeak, mean: this.sum / this.n, bad: this.bad });
+      }
+    }
+  }
+}
+
+const $ = id => document.getElementById(id);
+const el = {
+  status: $('status'), btnConnect: $('btnConnect'), btnDemo: $('btnDemo'), btnCal: $('btnCal'),
+  btnSet: $('btnSet'), btnPause: $('btnPause'), selRate: $('selRate'), selScale: $('selScale'),
+  lblFaults: $('lblFaults'), chkFaults: $('chkFaults'), val: $('val'), unit: $('unit'), msg: $('msg'),
+  plot: $('plot'), cmp: $('cmp'), reps: $('reps'), raw: $('raw'), repSummary: $('repSummary'),
+  cmpNote: $('cmpNote'), stats: $('stats'), unsup: $('unsup'), diag: $('diag'),
+  selRawWin: $('selRawWin'), selRawAmp: $('selRawAmp'), btnCam: $('btnCam'), cam: $('cam'),
+  camVideo: $('camVideo'), camOv: $('camOv'), camClose: $('camClose'), camFlip: $('camFlip'),
+  camSet: $('camSet'), camRec: $('camRec'), camOut: $('camOut'), camSave: $('camSave'),
+  camShare: $('camShare'), camErr: $('camErr'),
+  cPeak: $('cPeak'), cReps: $('cReps'), cDelta: $('cDelta')
+};
+
+const S = {
+  mode: 'idle',
+  pipe: new Pipeline(),
+  pts: [],
+  time: 0,
+  lastT: 0,
+  lastPerf: 0,
+  renderT: 0,
+  cal: { state: 'idle' },
+  rest: null,
+  mvc: null,
+  det: new RepDetector(),
+  seen: 0,
+  setNo: 1,
+  cur: [],
+  prev: [],
+  flags: 0,
+  satUntil: 0,
+  paused: false,
+  rate: 1000,
+  rateNow: 0,
+  scale: 300,
+  raw: new Float32Array(RAW_CAP),
+  rawW: 0,
+  rawN: 0,
+  rawBase: null,
+  rawWin: 15,
+  rawFix: 0,
+  rawAmp: 100,
+  rawShrink: 0,
+  banner: { text: '', cls: '' },
+  cam: { on: false, stream: null, facing: 'environment', rec: null, chunks: [], recT0: 0, url: null, file: null, lock: null, rc: null },
+  dg: { t: 0, min: 4095, max: 0, sum: 0, n: 0, pk: 0, lo: 0 },
+  dgOut: null,
+  device: null,
+  ctrl: null,
+  telem: null,
+  demo: null,
+  calNote: ''
+};
+
+function resetStream() {
+  S.pipe = new Pipeline();
+  S.pts = [];
+  S.time = 0; S.lastT = 0; S.renderT = 0; S.lastPerf = performance.now();
+  S.cal = { state: 'idle' };
+  S.rest = null; S.mvc = null;
+  S.det = new RepDetector(); S.seen = 0;
+  S.cur = []; S.prev = []; S.setNo = 1;
+  S.flags = 0; S.paused = false;
+  S.calNote = '';
+  S.rawW = 0; S.rawN = 0; S.rawBase = null;
+  S.dg = { t: performance.now(), min: 4095, max: 0, sum: 0, n: 0, pk: 0, lo: 0 };
+  S.dgOut = null;
+}
+
+function pctOf(s) {
+  if (S.mvc === null) return s;
+  const v = 100 * (s - S.rest) / (S.mvc - S.rest);
+  return v < 0 ? 0 : (v > 200 ? 200 : v);
+}
+
+function onData(dv) {
+  const pkt = parsePacket(dv);
+  if (!pkt) return;
+  S.flags = pkt.flags;
+  S.rateNow = pkt.rate;
+  let sat = 0;
+  for (let i = 0; i < pkt.n; i++) if (pkt.x[i] <= 4 || pkt.x[i] >= 4091) sat++;
+  if (sat > 2) S.satUntil = performance.now() + 1000;
+  const nowP = performance.now();
+  const g = S.dg;
+  g.pk++;
+  if (pkt.flags & (FLAG_LO_PLUS | FLAG_LO_MINUS)) g.lo++;
+  const ba = 1 - Math.exp(-1 / (0.4 * (pkt.rate || 1000)));
+  if (S.rawBase === null && pkt.n) S.rawBase = pkt.x[0];
+  for (let i = 0; i < pkt.n; i++) {
+    const v = pkt.x[i];
+    if (v < g.min) g.min = v;
+    if (v > g.max) g.max = v;
+    g.sum += v; g.n++;
+    S.rawBase += (v - S.rawBase) * ba;
+    S.raw[S.rawW] = v - S.rawBase;
+    S.rawW = (S.rawW + 1) % RAW_CAP;
+    if (S.rawN < RAW_CAP) S.rawN++;
+  }
+  if (nowP - g.t >= 1000) {
+    S.dgOut = { min: g.min, max: g.max, mean: g.n ? g.sum / g.n : 0, pps: g.pk * 1000 / (nowP - g.t), lo: g.pk ? 100 * g.lo / g.pk : 0 };
+    S.dg = { t: nowP, min: 4095, max: 0, sum: 0, n: 0, pk: 0, lo: 0 };
+  }
+  const r = S.pipe.feed(pkt);
+  S.time += (r.gap + 1) * pkt.n / pkt.rate;
+  const t = S.time;
+  const pt = { t, s: r.s, ok: r.ok };
+  S.pts.push(pt);
+  if (S.pts.length > 3200) S.pts.splice(0, 600);
+  S.lastT = t;
+  S.lastPerf = performance.now();
+  stepCalibration(pt);
+  if (S.cal.state === 'done') {
+    S.det.update(t, pctOf(r.s), r.ok);
+    while (S.seen < S.det.reps.length) {
+      const rp = S.det.reps[S.seen];
+      rp.trace = repTrace(rp);
+      S.cur.push(rp);
+      S.seen++;
+    }
+  }
+}
+
+function stepCalibration(pt) {
+  const c = S.cal;
+  if (c.state === 'rest') {
+    const dt = pt.t - c.t0;
+    if (pt.ok && dt > 0.7) c.vals.push(pt.s);
+    if (dt >= REST_S) {
+      c.rest = c.vals.length ? c.vals.reduce((a, b) => a + b, 0) / c.vals.length : pt.s;
+      c.state = 'mvc'; c.t1 = pt.t; c.vals = [];
+    }
+  } else if (c.state === 'mvc') {
+    const dt = pt.t - c.t1;
+    if (pt.ok && dt > MVC_SKIP) c.vals.push(pt.s);
+    if (dt >= MVC_S) {
+      const pps = S.rateNow > 0 ? S.rateNow / 20 : 50;
+      const w = Math.max(3, Math.round(pps));
+      let best = 0;
+      if (c.vals.length >= w) {
+        let sum = 0;
+        for (let i = 0; i < c.vals.length; i++) {
+          sum += c.vals[i];
+          if (i >= w) sum -= c.vals[i - w];
+          if (i >= w - 1 && sum / w > best) best = sum / w;
+        }
+      }
+      if (best > c.rest * 3 && best - c.rest > 5) {
+        S.rest = c.rest; S.mvc = best;
+        c.state = 'done';
+        S.det = new RepDetector(); S.seen = 0; S.cur = []; S.prev = []; S.setNo = 1;
+        S.calNote = 'MVC = ' + Math.round(best) + ', спокій = ' + Math.round(c.rest);
+      } else {
+        c.state = 'idle';
+        S.rest = null; S.mvc = null;
+        S.calNote = 'Слабкий сигнал: MVC близько до спокою. Перевірте електроди й повторіть.';
+      }
+    }
+  }
+}
+
+function startCalibration() {
+  if (S.mode === 'demo') S.demo.base = S.demo.sampleIdx;
+  S.rest = null; S.mvc = null;
+  S.cal = { state: 'rest', t0: S.time, vals: [] };
+  S.calNote = '';
+}
+
+function newSet() {
+  if (S.cur.length) { S.prev = S.cur; S.setNo++; }
+  S.cur = [];
+  S.det.reps = [];
+  S.seen = 0;
+}
+
+function setStatus(text, on) {
+  el.status.textContent = text;
+  el.status.className = 'pill' + (on ? ' on' : '');
+}
+
+function setLive(live) {
+  el.btnCal.disabled = !live;
+  el.btnSet.disabled = !live;
+  el.btnPause.disabled = !live || S.mode !== 'ble';
+  el.selRate.disabled = !live || S.mode !== 'ble';
+  el.lblFaults.style.display = S.mode === 'demo' ? '' : 'none';
+}
+
+async function writeCtrl(bytes) {
+  if (!S.ctrl) return;
+  const u = new Uint8Array(bytes);
+  if (S.ctrl.writeValueWithResponse) await S.ctrl.writeValueWithResponse(u);
+  else await S.ctrl.writeValue(u);
+}
+
+async function connect() {
+  stopDemo();
+  let dev;
+  try {
+    dev = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'NeuroEdge' }, { services: [SVC] }],
+      optionalServices: [SVC]
+    });
+  } catch (e) {
+    return;
+  }
+  try {
+    setStatus('Підключення…', false);
+    dev.addEventListener('gattserverdisconnected', onDisconnect);
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService(SVC);
+    S.ctrl = await svc.getCharacteristic(CTRL);
+    S.telem = await svc.getCharacteristic(TELEM);
+    S.device = dev;
+    resetStream();
+    S.mode = 'ble';
+    S.telem.addEventListener('characteristicvaluechanged', ev => onData(ev.target.value));
+    await S.telem.startNotifications();
+    setStatus(dev.name || 'NeuroEdge', true);
+    el.btnConnect.textContent = 'Відключити';
+    el.btnPause.textContent = 'Пауза';
+    setLive(true);
+  } catch (e) {
+    setStatus('Помилка: ' + (e && e.message ? e.message : e), false);
+    S.mode = 'idle';
+    setLive(false);
+  }
+}
+
+function onDisconnect() {
+  S.mode = 'idle';
+  S.device = null; S.ctrl = null; S.telem = null;
+  setStatus('Відключено', false);
+  el.btnConnect.textContent = 'Підключити датчик';
+  setLive(false);
+}
+
+function disconnect() {
+  if (S.device && S.device.gatt.connected) S.device.gatt.disconnect();
+  else onDisconnect();
+}
+
+function gauss() {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function demoForce(tt) {
+  if (tt >= 63) tt = 9 + ((tt - 63) % 54);
+  let f = 0.02;
+  if (tt >= 2.5 && tt < 5.9) {
+    const x = (tt - 2.5) / 3.4;
+    f = Math.max(f, Math.min(1, x / 0.06, (1 - x) / 0.06));
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = 9 + 3 * i;
+    if (tt >= a && tt < a + 2.4) f = Math.max(f, (0.50 + 0.04 * i) * 0.5 * (1 - Math.cos(2 * Math.PI * (tt - a) / 2.4)));
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = 39 + 3 * i;
+    if (tt >= a && tt < a + 2.4) f = Math.max(f, (0.70 + 0.03 * i) * 0.5 * (1 - Math.cos(2 * Math.PI * (tt - a) / 2.4)));
+  }
+  return f;
+}
+
+function startDemo() {
+  if (S.device) disconnect();
+  stopDemo();
+  resetStream();
+  S.mode = 'demo';
+  S.demo = { sampleIdx: 0, base: 0, seq: 0, lp: 0, emitted: 0, t0: performance.now(), timer: 0 };
+  S.demo.timer = setInterval(demoTick, 10);
+  setStatus('Демо', true);
+  el.btnDemo.textContent = 'Стоп демо';
+  el.btnConnect.textContent = 'Підключити датчик';
+  setLive(true);
+  startCalibration();
+}
+
+function stopDemo() {
+  if (S.demo && S.demo.timer) clearInterval(S.demo.timer);
+  if (S.mode === 'demo') {
+    S.mode = 'idle';
+    setStatus('Не підключено', false);
+    setLive(false);
+  }
+  S.demo = null;
+  el.btnDemo.textContent = 'Демо';
+}
+
+function demoTick() {
+  const d = S.demo;
+  if (!d) return;
+  const elapsed = (performance.now() - d.t0) / 1000;
+  const target = Math.floor(elapsed / 0.02);
+  while (d.emitted < target) {
+    const samples = new Array(20);
+    const faults = el.chkFaults.checked;
+    let flags = 0;
+    const tt0 = (d.sampleIdx - d.base) / 1000;
+    const loTime = ((tt0 >= 63 ? 9 + ((tt0 - 63) % 54) : tt0));
+    const lo = faults && loTime >= 42 && loTime < 43.5;
+    for (let k = 0; k < 20; k++) {
+      const idx = d.sampleIdx + k;
+      const tt = (idx - d.base) / 1000;
+      const f = demoForce(tt);
+      const sigma = Math.sqrt(25 + Math.pow(250 * f, 2));
+      const w = gauss();
+      d.lp += 0.15 * (w - d.lp);
+      const emg = (w - d.lp) * 1.05 * sigma;
+      const tsec = idx / 1000;
+      const hum = 14 * Math.sin(2 * Math.PI * 50 * tsec + 0.7);
+      const drift = 35 * Math.sin(2 * Math.PI * 0.25 * tsec) + 20 * Math.sin(2 * Math.PI * 0.9 * tsec + 1.1);
+      let v = 2048 + emg + hum + drift + gauss() * 1.5;
+      v = Math.max(0, Math.min(4095, Math.round(v)));
+      samples[k] = lo ? (Math.random() < 0.5 ? 0 : 4095) : v;
+    }
+    if (lo) flags |= FLAG_LO_PLUS;
+    const t0ms = Math.round(d.sampleIdx);
+    d.sampleIdx += 20;
+    const seq = d.seq++;
+    d.emitted++;
+    if (faults && Math.random() < 0.01) continue;
+    const dv = buildPacket(seq, t0ms, 1000, samples, [0, 0, 1000, 0, 0, 0], flags);
+    onData(dv);
+  }
+}
+
+
+let dpr = 1;
+const dims = { plot: [0, 0], cmp: [0, 0], reps: [0, 0], raw: [0, 0], camOv: [0, 0] };
+const HEAT = [[0, '#3ecf8e'], [0.35, '#c6e23a'], [0.6, '#F2A71D'], [0.85, '#F26B1D'], [1, '#ef5350']];
+const CYAN = [76, 201, 240];
+const ORANGE = [242, 107, 29];
+const BAR_SLOTS = 12;
+const CMP_X1 = 4.0;
+
+function fit(c, key) {
+  const r = c.getBoundingClientRect();
+  c.width = Math.max(1, Math.round(r.width * dpr));
+  c.height = Math.max(1, Math.round(r.height * dpr));
+  dims[key] = [r.width, r.height];
+}
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  fit(el.plot, 'plot');
+  fit(el.cmp, 'cmp');
+  fit(el.reps, 'reps');
+  fit(el.raw, 'raw');
+  if (S.cam.on) fit(el.camOv, 'camOv');
+}
+
+function prep(c, key) {
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = dims[key][0], H = dims[key][1];
+  ctx.clearRect(0, 0, W, H);
+  return { ctx, W, H };
+}
+
+function heat(ctx, yBottom, yTop) {
+  const g = ctx.createLinearGradient(0, yBottom, 0, yTop);
+  for (const s of HEAT) g.addColorStop(s[0], s[1]);
+  return g;
+}
+
+function mix(a, b, k) {
+  return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * k) + ',' + Math.round(a[1] + (b[1] - a[1]) * k) + ',' + Math.round(a[2] + (b[2] - a[2]) * k) + ')';
+}
+
+function repTrace(rep) {
+  const t0 = rep.t - 0.3, t1 = rep.t + rep.dur + 0.15;
+  const out = [];
+  for (let i = 0; i < S.pts.length; i++) {
+    const q = S.pts[i];
+    if (q.t < t0) continue;
+    if (q.t > t1) break;
+    out.push([q.t - rep.t, q.ok ? pctOf(q.s) : null]);
+  }
+  return out;
+}
+
+function advanceRT(now) {
+  if (S.pts.length) {
+    const est = S.lastT + (now - S.lastPerf) / 1000 - DELAY;
+    S.renderT = Math.max(S.renderT, Math.min(est, S.lastT));
+  }
+  return S.renderT;
+}
+
+function drawPlot(rt) {
+  const p = prep(el.plot, 'plot');
+  if (p.W < 40) return;
+  drawAct(p.ctx, p.W, p.H, rt, WIN, false);
+}
+
+function drawAct(ctx, W, H, rt, WIN, cam) {
+  const L = cam ? 46 : 42, R = cam ? 16 : 12, T = cam ? 20 : 12, B = cam ? 34 : 22;
+  const pw = W - L - R, ph = H - T - B;
+  const cal = S.mvc !== null;
+  const top = cal ? 120 : S.scale;
+  const MUT = cam ? 'rgba(255,255,255,0.9)' : '#8590a0';
+  const yOf = v => T + ph - Math.min(Math.max(v, 0), top) / top * ph;
+  const xOf = t => L + pw * (1 - (rt - t) / WIN);
+
+  if (cal) {
+    ctx.fillStyle = 'rgba(239,83,80,0.07)';
+    ctx.fillRect(L, T, pw, yOf(100) - T);
+  }
+
+  ctx.lineWidth = 1;
+  ctx.font = cam ? '600 13px system-ui,sans-serif' : '11px system-ui,sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = cam ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)';
+  for (let s = Math.ceil(rt - WIN); s <= rt; s++) {
+    const x = Math.round(xOf(s)) + 0.5;
+    if (x < L) continue;
+    ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+  }
+  const levels = cal ? [0, 25, 50, 75, 100] : [0, top / 4, top / 2, top * 3 / 4, top];
+  for (const g of levels) {
+    const y = Math.round(yOf(g)) + 0.5;
+    const ref = cal && g === 100;
+    ctx.strokeStyle = ref ? 'rgba(62,207,142,0.6)' : (cam ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.08)');
+    ctx.setLineDash(ref ? [5, 4] : []);
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = ref ? '#3ecf8e' : MUT;
+    ctx.textAlign = 'right';
+    ctx.fillText(cal ? g + '%' : String(Math.round(g)), L - 6, y);
+  }
+  ctx.fillStyle = MUT;
+  ctx.textAlign = 'left'; ctx.fillText('−' + WIN + ' с', L, H - 8);
+  ctx.textAlign = 'center'; ctx.fillText('−' + (WIN / 2) + ' с', L + pw / 2, H - 8);
+  ctx.textAlign = 'right'; ctx.fillText('зараз', L + pw, H - 8);
+  ctx.textAlign = 'left';
+
+  const vis = [];
+  for (let i = S.pts.length - 1; i >= 0; i--) {
+    const q = S.pts[i];
+    if (q.t > rt) continue;
+    vis.push(q);
+    if (q.t < rt - WIN - 0.05) break;
+  }
+  vis.reverse();
+  if (vis.length < 2) return;
+
+  const dtPkt = Math.max(0.005, vis[vis.length - 1].t - vis[vis.length - 2].t);
+  ctx.fillStyle = 'rgba(133,144,160,0.2)';
+  let runStart = null;
+  for (let i = 0; i <= vis.length; i++) {
+    const q = vis[i];
+    const bad = q !== undefined && !q.ok;
+    if (bad && runStart === null) runStart = q.t - dtPkt;
+    if (!bad && runStart !== null) {
+      const x0 = Math.max(L, xOf(runStart));
+      ctx.fillRect(x0, T, Math.max(1, xOf(vis[i - 1].t) - x0), ph);
+      runStart = null;
+    }
+  }
+
+  const segs = [];
+  let seg = [];
+  for (const q of vis) {
+    if (q.ok) {
+      seg.push({ x: xOf(q.t), y: yOf(cal ? pctOf(q.s) : q.s) });
+    } else if (seg.length) {
+      segs.push(seg); seg = [];
+    }
+  }
+  if (seg.length) {
+    const a = vis[vis.length - 1];
+    const b = seg[seg.length - 1];
+    if (a.ok && a.t < rt && rt - a.t < 0.2) seg.push({ x: xOf(rt), y: b.y });
+    segs.push(seg);
+  }
+
+  const grad = heat(ctx, T + ph, T);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(L, 0, pw + R, H); ctx.clip();
+  for (const s of segs) {
+    if (s.length < 2) continue;
+    ctx.beginPath();
+    ctx.moveTo(s[0].x, s[0].y);
+    for (let i = 1; i < s.length - 1; i++) {
+      ctx.quadraticCurveTo(s[i].x, s[i].y, (s[i].x + s[i + 1].x) / 2, (s[i].y + s[i + 1].y) / 2);
+    }
+    ctx.lineTo(s[s.length - 1].x, s[s.length - 1].y);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = cam ? 4.5 : 3;
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(242,107,29,0.5)';
+    ctx.shadowBlur = 12;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.lineTo(s[s.length - 1].x, T + ph);
+    ctx.lineTo(s[0].x, T + ph);
+    ctx.closePath();
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+
+  if (cal) {
+    ctx.font = cam ? '700 16px system-ui,sans-serif' : '600 12px system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    for (const r of S.cur) {
+      if (r.tPeak < rt - WIN || r.tPeak > rt) continue;
+      const x = xOf(r.tPeak), y = yOf(r.peak);
+      const col = r.bad ? '#ef5350' : '#ffffff';
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, 7);
+      ctx.fillStyle = col; ctx.fill();
+      ctx.fillText(Math.round(r.peak) + (r.bad ? '?' : ''), x, Math.max(T + 8, y - 12));
+    }
+    ctx.textAlign = 'left';
+  }
+
+  const last = segs.length ? segs[segs.length - 1] : null;
+  if (last && last.length) {
+    const e = last[last.length - 1];
+    ctx.beginPath(); ctx.arc(e.x, e.y, 5.5, 0, 7);
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(242,107,29,0.9)';
+    ctx.shadowBlur = 14;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+function strokeTrace(ctx, rep, xOf, yOf, color, w, dash) {
+  ctx.beginPath();
+  let pen = false;
+  for (const q of rep.trace) {
+    if (q[1] === null || q[0] > CMP_X1) { pen = false; continue; }
+    const x = xOf(q[0]), y = yOf(q[1]);
+    if (!pen) { ctx.moveTo(x, y); pen = true; } else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.lineJoin = 'round';
+  ctx.setLineDash(dash);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawCmp() {
+  const p = prep(el.cmp, 'cmp');
+  const ctx = p.ctx, W = p.W, H = p.H;
+  if (W < 40) return;
+  const L = 42, R = 12, T = 10, B = 22;
+  const pw = W - L - R, ph = H - T - B;
+  const x0 = -0.3;
+  const xOf = t => L + pw * (t - x0) / (CMP_X1 - x0);
+  const yOf = v => T + ph - Math.min(Math.max(v, 0), 120) / 120 * ph;
+  ctx.font = '11px system-ui,sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 1;
+  for (const g of [0, 50, 100]) {
+    const y = Math.round(yOf(g)) + 0.5;
+    const ref = g === 100;
+    ctx.strokeStyle = ref ? 'rgba(62,207,142,0.6)' : 'rgba(255,255,255,0.08)';
+    ctx.setLineDash(ref ? [5, 4] : []);
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = ref ? '#3ecf8e' : '#8590a0';
+    ctx.textAlign = 'right';
+    ctx.fillText(g + '%', L - 6, y);
+  }
+  ctx.textAlign = 'center';
+  for (let s = 0; s <= 4; s++) {
+    const x = Math.round(xOf(s)) + 0.5;
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+    ctx.fillStyle = '#8590a0';
+    ctx.fillText(s + ' с', x, H - 8);
+  }
+  if (S.mvc === null) {
+    ctx.fillStyle = '#8590a0';
+    ctx.fillText('Після калібрування MVC тут накладаються повтори', L + pw / 2, T + ph / 2);
+    return;
+  }
+  for (const r of S.prev) strokeTrace(ctx, r, xOf, yOf, 'rgba(133,144,160,0.55)', 1.2, [4, 3]);
+  const n = S.cur.length;
+  for (let i = 0; i < n; i++) {
+    const r = S.cur[i];
+    const lastOne = i === n - 1;
+    const col = r.bad ? 'rgba(239,83,80,0.7)' : mix(CYAN, ORANGE, n > 1 ? i / (n - 1) : 1);
+    strokeTrace(ctx, r, xOf, yOf, col, lastOne ? 3 : 1.6, r.bad ? [3, 3] : []);
+  }
+}
+
+function drawReps() {
+  const p = prep(el.reps, 'reps');
+  const ctx = p.ctx, W = p.W, H = p.H;
+  if (W < 40) return;
+  const L = 42, R = 12, T = 18, B = 22;
+  const pw = W - L - R, ph = H - T - B;
+  const top = 120;
+  const yOf = v => T + ph - Math.min(Math.max(v, 0), top) / top * ph;
+  ctx.font = '11px system-ui,sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 1;
+  for (const g of [0, 50, 100]) {
+    const y = Math.round(yOf(g)) + 0.5;
+    const ref = g === 100;
+    ctx.strokeStyle = ref ? 'rgba(62,207,142,0.6)' : 'rgba(255,255,255,0.08)';
+    ctx.setLineDash(ref ? [5, 4] : []);
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = ref ? '#3ecf8e' : '#8590a0';
+    ctx.textAlign = 'right';
+    ctx.fillText(g + '%', L - 6, y);
+  }
+  if (S.mvc === null) {
+    ctx.fillStyle = '#8590a0';
+    ctx.textAlign = 'center';
+    ctx.fillText('Піки повторів зʼявляться після калібрування MVC', L + pw / 2, T + ph / 2);
+    return;
+  }
+  const slot = pw / BAR_SLOTS;
+  const bw = slot * 0.62;
+  const off = Math.max(0, S.cur.length - BAR_SLOTS);
+  const grad = heat(ctx, T + ph, T);
+  ctx.textAlign = 'center';
+  for (let j = 0; j < BAR_SLOTS; j++) {
+    const idx = off + j;
+    const x = L + slot * j + (slot - bw) / 2;
+    if (idx < S.prev.length) {
+      const g = S.prev[idx];
+      ctx.strokeStyle = 'rgba(133,144,160,0.8)';
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(x + 0.5, yOf(g.peak), bw, T + ph - yOf(g.peak));
+      ctx.setLineDash([]);
+    }
+    if (idx < S.cur.length) {
+      const r = S.cur[idx];
+      ctx.fillStyle = r.bad ? 'rgba(239,83,80,0.55)' : grad;
+      ctx.fillRect(x, yOf(r.peak), bw, T + ph - yOf(r.peak));
+      ctx.fillStyle = r.bad ? '#ef5350' : '#eef0f3';
+      ctx.fillText(Math.round(r.peak) + (r.bad ? '?' : ''), x + bw / 2, Math.max(8, yOf(r.peak) - 8));
+    }
+    ctx.fillStyle = '#8590a0';
+    ctx.fillText(String(idx + 1), x + bw / 2, H - 8);
+  }
+}
+
+const RB = { mn: new Float32Array(4096), mx: new Float32Array(4096), sq: new Float32Array(4096), n: new Uint16Array(4096), pk: new Float32Array(4096), rms: new Float32Array(4096) };
+
+function niceAmp(v) {
+  for (const s of AMP_STEPS) if (s >= v) return s;
+  return AMP_STEPS[AMP_STEPS.length - 1];
+}
+
+function drawRaw() {
+  if (!el.diag.open) return;
+  const p = prep(el.raw, 'raw');
+  const ctx = p.ctx, W = p.W, H = p.H;
+  if (W < 40) return;
+  const L = 46, R = 10, T = 22, B = 20;
+  const pw = W - L - R, ph = H - T - B;
+  ctx.font = '11px system-ui,sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#8590a0';
+  const rate = S.rateNow || S.rate || 1000;
+  const span = Math.round(S.rawWin * rate);
+  const N = Math.min(S.rawN, span, RAW_CAP);
+  if (N < 10) {
+    ctx.fillText('сирий АЦП: чекаю дані', L, H / 2);
+    return;
+  }
+  const cols = Math.min(4096, Math.max(1, Math.floor(pw)));
+  const spp = span / cols;
+  RB.n.fill(0, 0, cols);
+  RB.sq.fill(0, 0, cols);
+  RB.mn.fill(1e9, 0, cols);
+  RB.mx.fill(-1e9, 0, cols);
+  const start = (S.rawW - N + RAW_CAP) % RAW_CAP;
+  for (let i = 0; i < N; i++) {
+    const v = S.raw[(start + i) % RAW_CAP];
+    const c = cols - 1 - Math.floor((N - 1 - i) / spp);
+    if (c < 0) continue;
+    if (v < RB.mn[c]) RB.mn[c] = v;
+    if (v > RB.mx[c]) RB.mx[c] = v;
+    RB.sq[c] += v * v;
+    RB.n[c]++;
+  }
+  let filled = 0;
+  for (let c = 0; c < cols; c++) {
+    if (RB.n[c]) {
+      RB.pk[filled++] = Math.max(-RB.mn[c], RB.mx[c]);
+      RB.rms[c] = Math.sqrt(RB.sq[c] / RB.n[c]);
+    } else {
+      RB.rms[c] = -1;
+    }
+  }
+  const pks = Array.from(RB.pk.subarray(0, filled)).sort((x, y) => x - y);
+  const target = pks.length ? pks[Math.floor(pks.length * 0.98)] : 0;
+  let amp;
+  if (S.rawFix) {
+    amp = S.rawFix;
+  } else {
+    const want = niceAmp(target * 1.15);
+    const nowP = performance.now();
+    if (want >= S.rawAmp) { S.rawAmp = want; S.rawShrink = 0; }
+    else if (!S.rawShrink) S.rawShrink = nowP;
+    else if (nowP - S.rawShrink > 3000) { S.rawAmp = want; S.rawShrink = 0; }
+    amp = S.rawAmp;
+  }
+  const mid = T + ph / 2;
+  const yOf = v => mid - Math.max(-1, Math.min(1, v / amp)) * ph / 2;
+  const xOf = c => L + pw * (c + 0.5) / cols;
+
+  ctx.lineWidth = 1;
+  for (const g of [-amp, -amp / 2, 0, amp / 2, amp]) {
+    const y = Math.round(yOf(g)) + 0.5;
+    ctx.strokeStyle = g === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.06)';
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+    ctx.textAlign = 'right';
+    ctx.fillText((g > 0 ? '+' : '') + Math.round(g), L - 6, y);
+  }
+  const step = S.rawWin <= 8 ? 1 : (S.rawWin <= 15 ? 3 : 5);
+  ctx.textAlign = 'center';
+  for (let s = 0; s <= S.rawWin; s += step) {
+    const x = Math.round(L + pw * (1 - s / S.rawWin)) + 0.5;
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+    ctx.fillText(s === 0 ? 'зараз' : '−' + s + ' с', Math.min(Math.max(x, L + 14), L + pw - 14), H - 8);
+  }
+
+  ctx.fillStyle = 'rgba(122,162,247,0.6)';
+  const cw = Math.max(1, pw / cols);
+  for (let c = 0; c < cols; c++) {
+    if (!RB.n[c]) continue;
+    const y0 = yOf(RB.mx[c]), y1 = yOf(RB.mn[c]);
+    ctx.fillRect(L + pw * c / cols, y0, cw, Math.max(1, y1 - y0));
+  }
+
+  const k = Math.max(1, Math.round(0.08 * rate / spp));
+  ctx.strokeStyle = '#F26B1D';
+  ctx.lineWidth = 2;
+  for (const sg of [1, -1]) {
+    ctx.beginPath();
+    let pen = false;
+    for (let c = 0; c < cols; c++) {
+      if (RB.rms[c] < 0) { pen = false; continue; }
+      let s = 0, m = 0;
+      for (let j = Math.max(0, c - k); j <= Math.min(cols - 1, c + k); j++) if (RB.rms[j] >= 0) { s += RB.rms[j]; m++; }
+      const y = yOf(sg * s / m);
+      if (!pen) { ctx.moveTo(xOf(c), y); pen = true; } else ctx.lineTo(xOf(c), y);
+    }
+    ctx.stroke();
+  }
+
+  const nr = Math.min(N, Math.round(0.25 * rate));
+  let q = 0;
+  for (let i = 0; i < nr; i++) { const v = S.raw[(S.rawW - 1 - i + RAW_CAP) % RAW_CAP]; q += v * v; }
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#8590a0';
+  ctx.fillText('шкала ±' + amp + (S.rawFix ? '' : ' (авто)'), L, 9);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#F26B1D';
+  ctx.font = '600 12px system-ui,sans-serif';
+  ctx.fillText('RMS зараз: ' + Math.sqrt(q / nr).toFixed(1), L + pw, 9);
+  ctx.textAlign = 'left';
+}
+
+function wrapText(ctx, text, x, y, maxW, lh) {
+  const words = text.split(' ');
+  let line = '';
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; }
+    else line = t;
+  }
+  if (line) ctx.fillText(line, x, y);
+}
+
+function drawCam(rt) {
+  const p = prep(el.camOv, 'camOv');
+  const ctx = p.ctx, W = p.W, H = p.H;
+  if (W < 40) return;
+  const gh = Math.round(Math.max(200, H * 0.36));
+  const gy = H - gh;
+  const g = ctx.createLinearGradient(0, gy - 60, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(0.3, 'rgba(0,0,0,0.5)');
+  g.addColorStop(1, 'rgba(0,0,0,0.8)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, gy - 60, W, gh + 60);
+  ctx.save();
+  ctx.translate(0, gy);
+  drawAct(ctx, W, gh, rt, CAM_WIN, true);
+  ctx.restore();
+
+  const cal = S.mvc !== null;
+  const fs = Math.max(13, Math.min(W, H) / 28);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 10;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  const live = S.mode !== 'idle';
+  const vtxt = live ? el.val.textContent + (cal && el.val.textContent !== '—' ? '%' : '') : '—';
+  let y = 64 + fs * 3.3;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 ' + Math.round(fs * 3.6) + 'px system-ui,sans-serif';
+  ctx.fillText(vtxt, 16, y);
+  ctx.font = '600 ' + Math.round(fs) + 'px system-ui,sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  y += fs * 1.5;
+  ctx.fillText(cal ? 'активація м’яза, %MVC' : (live ? 'активація м’яза (без калібрування)' : 'датчик не підключено'), 16, y);
+  const good = S.cur.filter(r => !r.bad);
+  let line = 'повторів: ' + S.cur.length;
+  if (good.length) line += ' · пік ' + Math.round(good[good.length - 1].peak) + '%';
+  if (good.length >= 2) {
+    const d = Math.round(good[good.length - 1].peak - good[0].peak);
+    line += ' · ' + (d > 0 ? '+' : '') + d + '% до першого';
+  }
+  y += fs * 1.4;
+  if (cal) ctx.fillText(line, 16, y);
+  const bn = S.banner;
+  if (bn.text && (bn.cls.indexOf('act') >= 0 || bn.cls.indexOf('warn') >= 0)) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = bn.cls.indexOf('warn') >= 0 ? '#ff7a75' : '#F26B1D';
+    ctx.font = '800 ' + Math.round(fs * 1.5) + 'px system-ui,sans-serif';
+    wrapText(ctx, bn.text, W / 2, Math.min(H * 0.45, gy - fs * 4), W - 40, fs * 1.8);
+  }
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.font = '700 ' + Math.round(fs * 0.95) + 'px system-ui,sans-serif';
+  ctx.fillText('NeuroEdge', W - 16, gy - 4);
+  ctx.restore();
+  if (S.cam.rec) recFrame();
+}
+
+function camError(t) {
+  el.camErr.textContent = t;
+}
+
+async function camStart() {
+  const c = S.cam;
+  camError('');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    camError('Камера недоступна. Відкрийте сайт через HTTPS у Chrome.');
+    return false;
+  }
+  if (c.stream) c.stream.getTracks().forEach(t => t.stop());
+  c.stream = null;
+  try {
+    c.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: c.facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    camError('Немає доступу до камери: ' + (e.message || e.name));
+    return false;
+  }
+  if (!c.on) { c.stream.getTracks().forEach(t => t.stop()); c.stream = null; return false; }
+  el.camVideo.srcObject = c.stream;
+  el.camVideo.classList.toggle('mirror', c.facing === 'user');
+  try { await el.camVideo.play(); } catch (e) {}
+  return true;
+}
+
+async function openCam() {
+  const c = S.cam;
+  c.on = true;
+  el.cam.classList.add('on');
+  el.camOut.classList.remove('on');
+  try { if (el.cam.requestFullscreen) await el.cam.requestFullscreen(); } catch (e) {}
+  try { if (navigator.wakeLock) c.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  resize();
+  await camStart();
+}
+
+function closeCam() {
+  const c = S.cam;
+  if (c.rec) recStop();
+  if (c.stream) c.stream.getTracks().forEach(t => t.stop());
+  c.stream = null;
+  el.camVideo.srcObject = null;
+  c.on = false;
+  el.cam.classList.remove('on');
+  if (c.lock) { c.lock.release().catch(() => {}); c.lock = null; }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  resize();
+}
+
+function recMime() {
+  if (!window.MediaRecorder) return null;
+  const list = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  for (const m of list) if (MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+
+function recFrame() {
+  const c = S.cam, rc = c.rc;
+  if (!rc) return;
+  const x = rc.getContext('2d');
+  const W = rc.width, H = rc.height, v = el.camVideo;
+  x.fillStyle = '#000';
+  x.fillRect(0, 0, W, H);
+  if (v.videoWidth && v.videoHeight) {
+    const s = Math.max(W / v.videoWidth, H / v.videoHeight);
+    const dw = v.videoWidth * s, dh = v.videoHeight * s;
+    x.save();
+    if (c.facing === 'user') { x.translate(W, 0); x.scale(-1, 1); }
+    x.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    x.restore();
+  }
+  x.drawImage(el.camOv, 0, 0, W, H);
+}
+
+function recStart() {
+  const c = S.cam;
+  const mime = recMime();
+  if (mime === null || !HTMLCanvasElement.prototype.captureStream) {
+    camError('Запис відео не підтримується в цьому браузері.');
+    return;
+  }
+  const W = dims.camOv[0], H = dims.camOv[1];
+  const k = 720 / Math.min(W, H);
+  c.rc = document.createElement('canvas');
+  c.rc.width = Math.round(W * k / 2) * 2;
+  c.rc.height = Math.round(H * k / 2) * 2;
+  recFrame();
+  const st = c.rc.captureStream(30);
+  let mr;
+  try {
+    mr = new MediaRecorder(st, mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : { videoBitsPerSecond: 6000000 });
+  } catch (e) {
+    camError('Запис не стартував: ' + e.message);
+    c.rc = null;
+    return;
+  }
+  c.chunks = [];
+  mr.ondataavailable = e => { if (e.data && e.data.size) c.chunks.push(e.data); };
+  mr.onstop = () => recDone(mr.mimeType || mime || 'video/webm');
+  mr.start(1000);
+  c.rec = mr;
+  c.recT0 = performance.now();
+  el.camOut.classList.remove('on');
+}
+
+function recStop() {
+  const c = S.cam;
+  if (c.rec && c.rec.state !== 'inactive') c.rec.stop();
+  c.rec = null;
+}
+
+function recDone(type) {
+  const c = S.cam;
+  const blob = new Blob(c.chunks, { type: type.split(';')[0] });
+  c.chunks = [];
+  c.rc = null;
+  if (c.url) URL.revokeObjectURL(c.url);
+  c.url = URL.createObjectURL(blob);
+  const ext = blob.type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+  const d = new Date();
+  const z = n => String(n).padStart(2, '0');
+  const name = 'NeuroEdge_' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.' + ext;
+  c.file = new File([blob], name, { type: blob.type });
+  el.camSave.href = c.url;
+  el.camSave.download = name;
+  let share = false;
+  try { share = !!(navigator.canShare && navigator.canShare({ files: [c.file] })); } catch (e) {}
+  el.camShare.style.display = share ? '' : 'none';
+  S.lastRec = { size: blob.size, type: blob.type, name };
+  if (c.on) el.camOut.classList.add('on');
+  else el.camSave.click();
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const rt = advanceRT(now);
+  if (S.cam.on) { drawCam(rt); return; }
+  drawPlot(rt);
+  drawCmp();
+  drawReps();
+  drawRaw();
+}
+
+function uiTick() {
+  const live = S.mode !== 'idle';
+  const last = S.pts.length ? S.pts[S.pts.length - 1] : null;
+  const cal = S.mvc !== null;
+  if (!live || !last) {
+    el.val.textContent = '—';
+    el.unit.textContent = live ? 'очікую дані…' : 'підключіть датчик або запустіть демо';
+  } else {
+    const v = cal ? pctOf(last.s) : last.s;
+    el.val.textContent = String(Math.round(v));
+    el.unit.textContent = cal ? '%MVC' : 'од. АЦП (RMS), без калібрування';
+  }
+
+  const good = S.cur.filter(r => !r.bad);
+  el.cReps.textContent = String(S.cur.length);
+  el.cPeak.textContent = good.length ? Math.round(good[good.length - 1].peak) + '%' : '—';
+  if (good.length >= 2) {
+    const d = Math.round(good[good.length - 1].peak - good[0].peak);
+    el.cDelta.textContent = (d > 0 ? '+' : '') + d + '%';
+  } else {
+    el.cDelta.textContent = '—';
+  }
+
+  let text = '';
+  let cls = 'banner';
+  const c = S.cal;
+  const f = S.flags;
+  const pp = S.pipe;
+  if (live && performance.now() < S.satUntil) {
+    text = 'Насичення АЦП: сигнал упирається в межі. Перевірте контакт і шкіру.';
+    cls += ' warn';
+  } else if (live && c.state === 'rest') {
+    text = 'Розслабте м’яз… ' + Math.max(0, REST_S - (S.time - c.t0)).toFixed(1) + ' с';
+    cls += ' act';
+  } else if (live && c.state === 'mvc') {
+    text = 'СТИСНІТЬ МАКСИМАЛЬНО! ' + Math.max(0, MVC_S - (S.time - c.t1)).toFixed(1) + ' с';
+    cls += ' act';
+  } else if (live && c.state !== 'rest' && c.state !== 'mvc' && S.dgOut && S.dgOut.lo >= 10) {
+    text = 'Датчик показує LO ' + Math.round(S.dgOut.lo) + '% часу, але дані обробляються. Якщо лінія мертва, притисніть електроди.';
+  } else if (live && S.calNote) {
+    text = S.calNote;
+    if (S.calNote.indexOf('Слабкий') === 0) cls += ' warn';
+  } else if (live) {
+    text = 'Натисніть «Калібрування MVC», щоб бачити %MVC і порівнювати повтори.';
+  }
+  el.msg.textContent = text;
+  el.msg.className = cls;
+  S.banner = { text, cls };
+  el.camSet.disabled = el.btnSet.disabled;
+  if (S.cam.rec) {
+    const s = Math.floor((performance.now() - S.cam.recT0) / 1000);
+    el.camRec.textContent = '■ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    el.camRec.className = 'camBtn rec';
+  } else {
+    el.camRec.textContent = '● Запис';
+    el.camRec.className = 'camBtn';
+  }
+
+  el.selScale.style.display = cal ? 'none' : '';
+  el.btnCal.className = (live && !cal && c.state !== 'rest' && c.state !== 'mvc') ? 'primary' : '';
+
+  let sum = '';
+  if (cal) {
+    sum = 'Сет ' + S.setNo;
+    if (good.length) sum += ' · середній пік ' + Math.round(good.reduce((a, r) => a + r.peak, 0) / good.length) + '%';
+    if (good.length < S.cur.length) sum += ' · «?» — контакт губився, у порівняння не береться';
+    if (S.prev.length) sum += ' · пунктир: попередній сет (' + S.prev.length + ')';
+  }
+  el.repSummary.textContent = sum;
+  el.cmpNote.textContent = cal && S.cur.length ? 'блакитний: перший повтор → помаранчевий: останній' + (S.prev.length ? ' · сірий пунктир: попередній сет' : '') : '';
+
+  const p = S.pipe;
+  const loss = p.packets + p.lost > 0 ? (100 * p.lost / (p.packets + p.lost)) : 0;
+  const bits = [];
+  bits.push('пакетів: ' + p.packets);
+  bits.push('втрачено: ' + p.lost + ' (' + loss.toFixed(1) + '%)');
+  bits.push('fs: ' + (S.rateNow || '—') + ' Гц');
+  if (S.dgOut) {
+    bits.push('пакетів/с: ' + S.dgOut.pps.toFixed(0));
+    bits.push('АЦП: ' + Math.round(S.dgOut.min) + '…' + Math.round(S.dgOut.max) + ' (сер. ' + Math.round(S.dgOut.mean) + ')');
+    bits.push('LO: ' + Math.round(S.dgOut.lo) + '%');
+  }
+  if (S.flags & FLAG_LOW_BAT) bits.push('низький заряд');
+  el.stats.textContent = bits.join(' · ');
+}
+
+el.btnConnect.addEventListener('click', () => {
+  if (S.mode === 'ble') disconnect();
+  else connect();
+});
+el.btnDemo.addEventListener('click', () => {
+  if (S.mode === 'demo') stopDemo();
+  else startDemo();
+});
+el.btnCal.addEventListener('click', startCalibration);
+el.btnSet.addEventListener('click', newSet);
+el.btnPause.addEventListener('click', async () => {
+  try {
+    if (!S.paused) { await writeCtrl([0x02]); S.paused = true; el.btnPause.textContent = 'Старт'; }
+    else { await writeCtrl([0x01]); S.paused = false; el.btnPause.textContent = 'Пауза'; }
+  } catch (e) {
+    setStatus('Помилка запису: ' + e.message, true);
+  }
+});
+el.selRate.addEventListener('change', async () => {
+  const r = parseInt(el.selRate.value, 10);
+  try {
+    await writeCtrl([0x03, r & 0xFF, r >> 8]);
+    S.rate = r;
+  } catch (e) {
+    setStatus('Помилка запису: ' + e.message, true);
+  }
+});
+el.selScale.addEventListener('change', () => {
+  S.scale = parseInt(el.selScale.value, 10);
+});
+el.diag.addEventListener('toggle', resize);
+el.selRawWin.addEventListener('change', () => { S.rawWin = parseInt(el.selRawWin.value, 10); });
+el.selRawAmp.addEventListener('change', () => { S.rawFix = parseInt(el.selRawAmp.value, 10); });
+el.btnCam.addEventListener('click', openCam);
+el.camClose.addEventListener('click', closeCam);
+el.camFlip.addEventListener('click', () => {
+  S.cam.facing = S.cam.facing === 'user' ? 'environment' : 'user';
+  camStart();
+});
+el.camSet.addEventListener('click', newSet);
+el.camRec.addEventListener('click', () => {
+  if (S.cam.rec) recStop(); else recStart();
+});
+el.camShare.addEventListener('click', () => {
+  if (S.cam.file) navigator.share({ files: [S.cam.file], title: 'NeuroEdge' }).catch(() => {});
+});
+document.addEventListener('fullscreenchange', resize);
+window.addEventListener('resize', resize);
+
+if (!navigator.bluetooth) {
+  el.unsup.style.display = 'block';
+  el.btnConnect.disabled = true;
+}
+
+resize();
+requestAnimationFrame(frame);
+setInterval(uiTick, 100);
+
+window.NE = { parsePacket, buildPacket, Pipeline, RepDetector, S, startDemo, stopDemo, startCalibration, onData, pctOf, openCam, closeCam, recStart, recStop };
+})();
+</script>
+</body>
+</html>
